@@ -11,6 +11,9 @@ from app.agent.context import DataAgentContext
 from app.agent.state import DataAgentState
 from app.core.log import logger
 from app.repositories.mysql.dw.dw_mysql_repository import DWMySQLRepository
+from app.security.sql_guard import SQLGuard
+
+sql_guard = SQLGuard(max_rows=200)
 
 
 async def validate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
@@ -21,18 +24,20 @@ async def validate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]
     writer({"type": "progress", "step": step, "status": "running"})
 
     try:
-        # 读取 generate_sql 或 correct_sql 写入状态的候选 SQL
-        sql = state["sql"]
-
         # SQL 可用性必须交给真实数仓判断，这里从运行时上下文取 DW Repository
         dw_mysql_repository: DWMySQLRepository = runtime.context["dw_mysql_repository"]
 
         try:
+            # 只允许 SQL 访问本轮检索和过滤后交给模型的表，避免模型越权读取其他数据
+            allowed_tables = {table_info["name"] for table_info in state["table_infos"]}
+            sql = sql_guard.prepare(state["sql"], allowed_tables=allowed_tables)
+
             # validate 内部使用 explain <sql>，只关心数据库能否成功解析这条 SQL
             await dw_mysql_repository.validate(sql)
             writer({"type": "progress", "step": step, "status": "success"})
             logger.info("SQL语法正确")
-            return {"error": None}
+            # 护栏可能规范化 SQL 并补充 LIMIT，执行节点必须使用同一条安全 SQL
+            return {"sql": sql, "error": None}
         except Exception as e:
             # 不抛出异常中断图执行，而是把错误写入状态，供条件分支进入 correct_sql
             logger.info(f"SQL语法错误：{str(e)}")

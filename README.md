@@ -1,7 +1,7 @@
 <div align='center'>
-  <h1 style="margin-top: 15px;">「电商问数」智能数据分析 Agent</h1>
-  <h4><b>shopkeeper-agent</b></h4>
-  <p><em>可能是全网最适合用于系统学习 LangGraph 的智能问数实战项目，配套系统性文字教程与对应章节分支，带你打通混合检索、多阶段推理、SQL 生成与执行全链路</em></p>
+  <h1 style="margin-top: 15px;">「电商问数」智能数据分析 Agent（增强版）</h1>
+  <h4><b>ecommerce-data-agent</b></h4>
+  <p><em>基于混合检索、LangGraph 多阶段编排与 SQL 安全闭环的电商 Text-to-SQL Agent</em></p>
 </div>
 
 <div align='center'>
@@ -14,7 +14,24 @@
 
 </div>
 
-**📢 说明**：本套实战项目已更新完成，配套教程、章节分支和前后端代码均可对照学习。
+**📢 说明**：本仓库保留上游教程的完整链路，并在此基础上增加可独立展示的安全性与稳定性改造。
+
+## 🧩 本分支的二次开发
+
+本项目基于 [didilili/shopkeeper-agent](https://github.com/didilili/shopkeeper-agent) 进行二次开发。在完整跑通元数据知识库、混合检索、LangGraph、FastAPI、SSE 和 React 链路后，本分支独立完成了以下工程化增强：
+
+- 接入 DeepSeek OpenAI 兼容接口，并保留环境变量密钥隔离。
+- 基于 `SQLGlot` 增加 SQL AST 安全护栏：只允许单条只读查询、限制可访问表、拦截危险函数和多语句，并自动限制最大返回行数。
+- 重构 LangGraph SQL 纠错分支：修正后的 SQL 必须重新校验，最多自动修正 2 次，超限后安全终止并通过 SSE 返回错误。
+- 新增 30 条简单/中等/困难分级 Text-to-SQL 评测集，串行调用真实 Agent 接口，并按标准 SQL 执行结果自动计算准确率、延迟和失败原因。
+- 为 SQL 安全规则、节点行为、图路由和评测核心模块补充自动化测试。
+- 针对本地 16 GB 内存环境调低 Elasticsearch JVM 堆，完成 Docker Compose 全链路部署与前后端联调。
+
+```bash
+uv run pytest -q
+```
+
+> 简历与面试中应表述为“基于开源项目完成二次开发”，并重点说明自己实现、测试和验证的增强功能。
 
 如果你正在找一个适合学习 `LangGraph`、`Qdrant`、`MySQL`、`FastAPI` 和 AI Agent 工程开发的实战项目，「电商问数」很可能是最适合你的项目。
 
@@ -103,6 +120,7 @@ shopkeeper-agent/
 │   ├── clients/          # MySQL、Qdrant、Elasticsearch、Embedding 客户端管理
 │   ├── conf/             # 配置 dataclass 与配置加载工具
 │   ├── core/             # 日志、request_id 上下文等通用能力
+│   ├── evaluation/       # 评测数据加载、SSE 客户端、结果比对、指标和报告
 │   ├── entities/         # 更贴近业务语义的数据对象
 │   ├── models/           # SQLAlchemy ORM 模型
 │   ├── prompt/           # Prompt 加载工具
@@ -111,6 +129,7 @@ shopkeeper-agent/
 │   └── services/         # 元数据构建服务和问数查询服务
 ├── conf/                 # app_config.yaml、meta_config.yaml
 ├── docker/               # Docker Compose、MySQL 初始化 SQL、ES 插件、Embedding 挂载目录
+├── evals/                # 30 条分级用例与最新真实评测报告
 ├── frontend/             # React + Vite + Tailwind CSS 前端项目
 ├── prompts/              # SQL 生成、修正、过滤等 Prompt 模板
 ├── main.py               # FastAPI 应用入口
@@ -131,8 +150,8 @@ shopkeeper-agent/
 ### 2. 克隆项目
 
 ```bash
-git clone https://github.com/didilili/shopkeeper-agent.git
-cd shopkeeper-agent
+git clone https://github.com/sanji412/shopkeeper-agent.git ecommerce-data-agent
+cd ecommerce-data-agent
 ```
 
 ### 3. 安装后端依赖
@@ -153,13 +172,13 @@ cp .env.example .env
 LLM_API_KEY=your_real_api_key
 ```
 
-默认配置使用兼容 OpenAI 接口的硅基流动服务：
+本分支默认配置使用兼容 OpenAI 接口的 DeepSeek 服务：
 
 ```yaml
 llm:
-    model_name: Pro/zai-org/GLM-5.1
+    model_name: deepseek-chat
     api_key: ${oc.env:LLM_API_KEY}
-    base_url: https://api.siliconflow.cn/v1
+    base_url: https://api.deepseek.com/v1
 ```
 
 如需使用其他兼容 OpenAI API 的模型平台，修改 [conf/app_config.yaml](conf/app_config.yaml) 中的 `model_name` 和 `base_url`。
@@ -232,8 +251,8 @@ SSE 消息类型：
 
 ```bash
 cd frontend
-pnpm install
-pnpm dev
+corepack pnpm install
+corepack pnpm dev
 ```
 
 前端默认通过 Vite 代理把 `/api` 转发到 `http://127.0.0.1:8000`。如需修改：
@@ -246,6 +265,28 @@ cp .env.example .env
 ```bash
 VITE_DEV_PROXY_TARGET=http://127.0.0.1:8000
 ```
+
+## 📊 端到端评测
+
+保持后端和 Docker 基础服务运行，在项目根目录执行：
+
+```bash
+uv run python -m app.scripts.run_evaluation
+```
+
+评测器会依次执行 30 条固定问题：先运行标准 SQL 得到期望结果，再调用真实 Agent SSE 接口，最后比较结果值并生成 JSON 明细和 Markdown 报告。只有问题明确要求排序或排名时，才会把返回顺序纳入准确率判断。
+
+本分支使用 `deepseek-chat` 完成的一次真实基线结果如下：
+
+| 指标 | 结果 |
+| --- | ---: |
+| 返回结果用例数 | 30 / 30 |
+| 执行成功率 | 100.00% |
+| 结果准确率 | 93.33% |
+| 简单 / 中等 / 困难准确率 | 100.00% / 100.00% / 80.00% |
+| P50 / P95 延迟（旧口径） | 5633.28 ms / 6837.97 ms |
+
+两条困难用例未通过严格结果比对，原因是 Agent 额外返回了问题没有要求的“年份”列；该结果被如实保留，没有将近似结果计为正确。这次基线由旧版计时器生成，因此延迟包含标准 SQL 查询耗时；当前实现已改为只统计 Agent SSE 请求，下一次显式评测会采用新口径。完整报告见 [evals/reports/latest.md](evals/reports/latest.md)，带完整查询结果的时间戳 JSON 文件默认不提交到 Git。
 
 ## 📚 配套教程目录
 
@@ -291,7 +332,6 @@ git checkout main
 - 多租户隔离
 - SQL 安全审计和执行白名单
 - 查询缓存、限流和性能治理
-- 系统化评测集与自动化回归评测
 - 监控告警、链路追踪平台和灰度发布
 - 更复杂的多轮问数记忆、追问改写和会话管理
 

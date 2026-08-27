@@ -75,5 +75,6 @@ class DataAgentState(TypedDict):
     db_info: DBInfoState  # 数据库方言和版本信息
 
     sql: str  # 生成或校正后的SQL
+    correction_attempts: int  # 当前 SQL 已经过的自动修正次数
 
     error: str  # 校验SQL时出现的错误信息
