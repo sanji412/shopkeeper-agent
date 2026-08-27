@@ -66,6 +66,16 @@ def test_group_winner_case_keeps_all_sales_ties_without_hidden_brand_order():
     assert "品牌 ASC" not in cases["hard-08"].gold_sql
 
 
+def test_top_n_cases_keep_boundary_ties_without_hidden_name_order():
+    cases = {case.id: case for case in load_cases(Path("evals/cases.json"))}
+
+    for case_id in ("medium-03", "medium-06", "hard-03", "hard-07"):
+        sql = cases[case_id].gold_sql.upper()
+        assert "RANK()" in sql
+        assert "WHERE RANKING <=" in sql
+        assert " ASC" not in sql
+
+
 def test_dataset_rejects_duplicate_ids(tmp_path):
     records = _balanced_records()
     records[1]["id"] = records[0]["id"]
