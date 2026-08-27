@@ -1,7 +1,9 @@
 import asyncio
+from pathlib import Path
 
 from app.evaluation.models import AgentRun, EvaluationCase
 from app.evaluation.runner import run_evaluation
+from app.scripts.run_evaluation import build_parser, format_progress
 
 
 class FakeRepository:
@@ -126,3 +128,54 @@ def test_runner_records_gold_sql_error_and_continues():
     assert run.cases[1].execution_match is True
     assert client.questions == ["正常问题"]
     assert run.summary.failure_reasons == {"gold_sql_error": 1}
+
+
+def test_cli_parser_uses_documented_defaults():
+    args = build_parser().parse_args([])
+
+    assert args.cases == Path("evals/cases.json")
+    assert args.endpoint == "http://127.0.0.1:8000/api/query"
+    assert args.timeout == 120.0
+    assert args.output_dir == Path("evals/results")
+    assert args.report == Path("evals/reports/latest.md")
+
+
+def test_format_progress_exposes_pass_mismatch_and_error_statuses():
+    passed = _case_result("easy-01", execution_match=True)
+    mismatched = _case_result("easy-02", execution_match=False)
+    timed_out = _case_result(
+        "easy-03", execution_match=False, error_type="timeout"
+    )
+
+    pass_line = format_progress(1, 30, passed)
+    mismatch_line = format_progress(2, 30, mismatched)
+    timeout_line = format_progress(3, 30, timed_out)
+
+    assert "[1/30]" in pass_line
+    assert "easy-01" in pass_line
+    assert "PASS" in pass_line
+    assert "123.45 ms" in pass_line
+    assert "MISMATCH" in mismatch_line
+    assert "TIMEOUT" in timeout_line
+
+
+def _case_result(
+    case_id: str,
+    *,
+    execution_match: bool,
+    error_type: str | None = None,
+):
+    from app.evaluation.models import CaseResult
+
+    return CaseResult(
+        case_id=case_id,
+        difficulty="easy",
+        category="aggregation",
+        question=f"问题 {case_id}",
+        success=error_type is None,
+        execution_match=execution_match,
+        schema_match=execution_match,
+        corrected=False,
+        latency_ms=123.45,
+        error_type=error_type,
+    )
