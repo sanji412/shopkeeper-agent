@@ -1,12 +1,14 @@
 import asyncio
 from pathlib import Path
 
-from app.evaluation.models import AgentRun, EvaluationCase
+from app.evaluation.metrics import summarize
+from app.evaluation.models import AgentRun, EvaluationCase, EvaluationRun
 from app.evaluation.runner import run_evaluation
 from app.scripts.run_evaluation import (
     build_parser,
     format_progress,
     has_infrastructure_errors,
+    publish_reports_if_valid,
 )
 
 
@@ -54,7 +56,7 @@ def test_runner_processes_cases_in_order_and_keeps_agent_errors():
     ]
     repository = FakeRepository(
         {
-            "SELECT 1": [{"销售额": 10.0}],
+            "SELECT 1": [{"销售额": 10}],
             "SELECT 2": [{"订单数": 2}],
         }
     )
@@ -286,11 +288,49 @@ def test_cli_detects_infrastructure_errors_without_treating_agent_mistakes_as_in
             )
         ]
     )
+
+
+def test_cli_does_not_overwrite_latest_report_for_infrastructure_failure(tmp_path):
+    results = [
+        _case_result("easy-01", execution_match=False, error_type="http_error")
+    ]
+    run = EvaluationRun(
+        started_at="2026-08-27T10:00:00+00:00",
+        model_name="deepseek-chat",
+        endpoint="http://127.0.0.1:8000/api/query",
+        summary=summarize(results),
+        cases=results,
+    )
+    report_path = tmp_path / "latest.md"
+
+    output_paths = publish_reports_if_valid(
+        run,
+        output_dir=tmp_path / "results",
+        report_path=report_path,
+    )
+
+    assert output_paths is None
+    assert not report_path.exists()
+    assert has_infrastructure_errors(
+        [_case_result("easy-01", execution_match=False, error_type="missing_result")]
+    )
+    assert has_infrastructure_errors(
+        [_case_result("easy-01", execution_match=False, error_type="invalid_result")]
+    )
     assert not has_infrastructure_errors(
         [_case_result("easy-01", execution_match=False, error_type="agent_error")]
     )
     assert not has_infrastructure_errors(
-        [_case_result("easy-01", execution_match=False, error_type="timeout")]
+        [
+            _case_result("easy-01", execution_match=False, error_type="timeout"),
+            _case_result("easy-02", execution_match=True),
+        ]
+    )
+    assert has_infrastructure_errors(
+        [
+            _case_result("easy-01", execution_match=False, error_type="timeout"),
+            _case_result("easy-02", execution_match=False, error_type="timeout"),
+        ]
     )
 
 

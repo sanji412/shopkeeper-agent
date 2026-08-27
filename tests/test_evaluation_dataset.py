@@ -57,16 +57,13 @@ def test_real_dataset_only_requires_order_when_question_requests_ranking():
     }
 
 
-def test_ranked_cases_state_the_gold_sql_tie_break_rule():
-    cases = load_cases(Path("evals/cases.json"))
-    cases_with_secondary_order = [
-        case
-        for case in cases
-        if case.order_sensitive and " DESC," in case.gold_sql.upper()
-    ]
+def test_group_winner_case_keeps_all_sales_ties_without_hidden_brand_order():
+    cases = {case.id: case for case in load_cases(Path("evals/cases.json"))}
+    sql = cases["hard-08"].gold_sql.upper()
 
-    assert cases_with_secondary_order
-    assert all("相同时" in case.question for case in cases_with_secondary_order)
+    assert "RANK()" in sql
+    assert "ROW_NUMBER()" not in sql
+    assert "品牌 ASC" not in cases["hard-08"].gold_sql
 
 
 def test_dataset_rejects_duplicate_ids(tmp_path):

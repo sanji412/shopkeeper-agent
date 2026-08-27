@@ -14,7 +14,11 @@ def summarize(results: list[CaseResult]) -> EvaluationSummary:
     execution_matches = sum(result.execution_match for result in results)
     schema_matches = sum(result.schema_match for result in results)
     corrected = sum(result.corrected for result in results)
-    latencies = [result.latency_ms for result in results]
+    latencies = [
+        result.latency_ms
+        for result in results
+        if result.error_type != "gold_sql_error"
+    ]
 
     failure_reasons: Counter[str] = Counter()
     for result in results:
@@ -31,7 +35,9 @@ def summarize(results: list[CaseResult]) -> EvaluationSummary:
         schema_match_rate=_rate(schema_matches, total),
         accuracy_by_difficulty=_group_accuracy(results, "difficulty"),
         accuracy_by_category=_group_accuracy(results, "category"),
-        average_latency_ms=round(sum(latencies) / total, 2) if total else 0.0,
+        average_latency_ms=(
+            round(sum(latencies) / len(latencies), 2) if latencies else 0.0
+        ),
         p50_latency_ms=round(percentile(latencies, 0.50), 2),
         p95_latency_ms=round(percentile(latencies, 0.95), 2),
         correction_rate=_rate(corrected, total),

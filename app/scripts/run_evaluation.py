@@ -8,7 +8,7 @@ from pathlib import Path
 from app.clients.mysql_client_manager import dw_mysql_client_manager
 from app.conf.app_config import app_config
 from app.evaluation.dataset import load_cases
-from app.evaluation.models import CaseResult, EvaluationSummary
+from app.evaluation.models import CaseResult, EvaluationRun, EvaluationSummary
 from app.evaluation.report import write_reports
 from app.evaluation.runner import run_evaluation
 from app.evaluation.sse import AgentClient
@@ -19,6 +19,8 @@ INFRASTRUCTURE_ERROR_TYPES = {
     "comparison_error",
     "gold_sql_error",
     "http_error",
+    "invalid_result",
+    "missing_result",
     "sse_parse_error",
 }
 
@@ -82,27 +84,45 @@ async def async_main(args: argparse.Namespace) -> int:
                     progress_callback=print_progress,
                 )
 
-        json_path, report_path = write_reports(
-            run,
-            output_dir=args.output_dir,
-            report_path=args.report,
-        )
     finally:
         await dw_mysql_client_manager.close()
 
     _print_summary(run.summary)
+    output_paths = publish_reports_if_valid(
+        run,
+        output_dir=args.output_dir,
+        report_path=args.report,
+    )
+    if output_paths is None:
+        print("评测基础设施异常：未覆盖最新基线报告", file=sys.stderr)
+        return 1
+
+    json_path, report_path = output_paths
     print(f"JSON 明细：{json_path}")
     print(f"Markdown 报告：{report_path}")
-
-    return 1 if has_infrastructure_errors(run.cases) else 0
+    return 0
 
 
 def has_infrastructure_errors(results: list[CaseResult]) -> bool:
     """Return whether a run contains evaluator or service infrastructure failures."""
 
-    return any(
+    has_explicit_infrastructure_error = any(
         result.error_type in INFRASTRUCTURE_ERROR_TYPES for result in results
     )
+    all_agent_requests_timed_out = bool(results) and all(
+        result.error_type == "timeout" for result in results
+    )
+    return has_explicit_infrastructure_error or all_agent_requests_timed_out
+
+
+def publish_reports_if_valid(
+    run: EvaluationRun, output_dir: Path, report_path: Path
+) -> tuple[Path, Path] | None:
+    """Publish a baseline only when evaluator infrastructure stayed healthy."""
+
+    if has_infrastructure_errors(run.cases):
+        return None
+    return write_reports(run, output_dir=output_dir, report_path=report_path)
 
 
 def _print_summary(summary: EvaluationSummary) -> None:

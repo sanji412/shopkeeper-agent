@@ -118,6 +118,9 @@ def test_write_reports_refuses_api_key_shaped_content(tmp_path):
         "request failed: https://user:plain-password@example.com/api",
         "Authorization: Bearer plain-secret-token",
         "provider password=plain-secret-value",
+        "LLM_API_KEY=plain-secret-value",
+        '{"api_key":"plain-secret-value"}',
+        "Authorization: Basic dXNlcjpwYXNzd29yZA==",
     ],
 )
 def test_write_reports_refuses_common_credential_formats(tmp_path, secret_text):

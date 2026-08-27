@@ -35,6 +35,19 @@ def test_integer_count_does_not_match_nearby_decimal_value():
     assert result.execution_match is False
 
 
+def test_exactly_equal_integer_and_decimal_representations_match():
+    assert compare_results(
+        [{"订单数": 100}],
+        [{"订单数": 100.0}],
+        order_sensitive=False,
+    ).execution_match
+    assert compare_results(
+        [{"订单数": 100}],
+        [{"订单数": Decimal("100.00")}],
+        order_sensitive=False,
+    ).execution_match
+
+
 def test_unordered_rows_match_when_order_is_not_sensitive():
     expected = [
         {"大区": "华北", "销售额": 20},
@@ -53,6 +66,21 @@ def test_ordered_rows_fail_when_order_differs():
     actual = list(reversed(expected))
 
     assert compare_results(expected, actual, True).execution_match is False
+
+
+def test_ordered_rows_allow_reordering_inside_equal_sort_value_group():
+    expected = [
+        {"商品": "A", "销售额": 20},
+        {"商品": "B", "销售额": 20},
+        {"商品": "C", "销售额": 10},
+    ]
+    actual = [
+        {"商品": "B", "销售额": 20},
+        {"商品": "A", "销售额": 20},
+        {"商品": "C", "销售额": 10},
+    ]
+
+    assert compare_results(expected, actual, True).execution_match is True
 
 
 def test_different_row_or_column_counts_fail():

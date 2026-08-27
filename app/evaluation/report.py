@@ -13,8 +13,14 @@ SECRET_PATTERNS = (
     re.compile(r"https?://[^\s/:@]+:[^@\s/]+@", re.IGNORECASE),
     re.compile(r"\bbearer\s+[A-Za-z0-9][A-Za-z0-9._~+/=-]{7,}", re.IGNORECASE),
     re.compile(
-        r"(?:[?&]|\b)(?:api[_-]?key|access[_-]?token|token|password|passwd|secret)"
-        r"\s*[:=]\s*[\"']?[^&\s\"'|}]{4,}",
+        r"\bauthorization\s*:\s*(?:basic|bearer)\s+"
+        r"[A-Za-z0-9][A-Za-z0-9._~+/=-]{7,}",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:[?&]|\b|[\"'])(?:[A-Za-z0-9]+[_-])*"
+        r"(?:api[_-]?key|access[_-]?token|token|password|passwd|secret)"
+        r"[\"']?\s*[:=]\s*[\"']?[^&\s\"'|}]{4,}",
         re.IGNORECASE,
     ),
 )

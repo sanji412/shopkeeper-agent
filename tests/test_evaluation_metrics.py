@@ -98,5 +98,37 @@ def test_empty_summary_uses_zero_values():
     assert summary.failure_reasons == {}
 
 
+def test_summary_excludes_gold_sql_failures_from_agent_latency():
+    results = [
+        _result(
+            "easy-01",
+            "easy",
+            "aggregation",
+            success=False,
+            execution_match=False,
+            schema_match=False,
+            corrected=False,
+            latency_ms=0,
+            error_type="gold_sql_error",
+        ),
+        _result(
+            "easy-02",
+            "easy",
+            "aggregation",
+            success=True,
+            execution_match=True,
+            schema_match=True,
+            corrected=False,
+            latency_ms=100,
+        ),
+    ]
+
+    summary = summarize(results)
+
+    assert summary.average_latency_ms == 100.0
+    assert summary.p50_latency_ms == 100.0
+    assert summary.p95_latency_ms == 100.0
+
+
 def test_percentile_handles_single_value():
     assert percentile([123.45], 0.95) == 123.45
