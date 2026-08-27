@@ -1,7 +1,7 @@
 <div align='center'>
-  <h1 style="margin-top: 15px;">「电商问数」智能数据分析 Agent</h1>
-  <h4><b>shopkeeper-agent</b></h4>
-  <p><em>可能是全网最适合用于系统学习 LangGraph 的智能问数实战项目，配套系统性文字教程与对应章节分支，带你打通混合检索、多阶段推理、SQL 生成与执行全链路</em></p>
+  <h1 style="margin-top: 15px;">「电商问数」智能数据分析 Agent（增强版）</h1>
+  <h4><b>ecommerce-data-agent</b></h4>
+  <p><em>基于混合检索、LangGraph 多阶段编排与 SQL 安全闭环的电商 Text-to-SQL Agent</em></p>
 </div>
 
 <div align='center'>
@@ -14,7 +14,23 @@
 
 </div>
 
-**📢 说明**：本套实战项目已更新完成，配套教程、章节分支和前后端代码均可对照学习。
+**📢 说明**：本仓库保留上游教程的完整链路，并在此基础上增加可独立展示的安全性与稳定性改造。
+
+## 🧩 本分支的二次开发
+
+本项目基于 [didilili/shopkeeper-agent](https://github.com/didilili/shopkeeper-agent) 进行二次开发。在完整跑通元数据知识库、混合检索、LangGraph、FastAPI、SSE 和 React 链路后，本分支独立完成了以下工程化增强：
+
+- 接入 DeepSeek OpenAI 兼容接口，并保留环境变量密钥隔离。
+- 基于 `SQLGlot` 增加 SQL AST 安全护栏：只允许单条只读查询、限制可访问表、拦截危险函数和多语句，并自动限制最大返回行数。
+- 重构 LangGraph SQL 纠错分支：修正后的 SQL 必须重新校验，最多自动修正 2 次，超限后安全终止并通过 SSE 返回错误。
+- 为 SQL 安全规则、节点行为和图路由新增自动化测试；当前共 21 个测试用例。
+- 针对本地 16 GB 内存环境调低 Elasticsearch JVM 堆，完成 Docker Compose 全链路部署与前后端联调。
+
+```bash
+uv run pytest -q
+```
+
+> 简历与面试中应表述为“基于开源项目完成二次开发”，并重点说明自己实现、测试和验证的增强功能。
 
 如果你正在找一个适合学习 `LangGraph`、`Qdrant`、`MySQL`、`FastAPI` 和 AI Agent 工程开发的实战项目，「电商问数」很可能是最适合你的项目。
 
@@ -131,8 +147,8 @@ shopkeeper-agent/
 ### 2. 克隆项目
 
 ```bash
-git clone https://github.com/didilili/shopkeeper-agent.git
-cd shopkeeper-agent
+git clone https://github.com/sanji412/shopkeeper-agent.git ecommerce-data-agent
+cd ecommerce-data-agent
 ```
 
 ### 3. 安装后端依赖
@@ -153,13 +169,13 @@ cp .env.example .env
 LLM_API_KEY=your_real_api_key
 ```
 
-默认配置使用兼容 OpenAI 接口的硅基流动服务：
+本分支默认配置使用兼容 OpenAI 接口的 DeepSeek 服务：
 
 ```yaml
 llm:
-    model_name: Pro/zai-org/GLM-5.1
+    model_name: deepseek-chat
     api_key: ${oc.env:LLM_API_KEY}
-    base_url: https://api.siliconflow.cn/v1
+    base_url: https://api.deepseek.com/v1
 ```
 
 如需使用其他兼容 OpenAI API 的模型平台，修改 [conf/app_config.yaml](conf/app_config.yaml) 中的 `model_name` 和 `base_url`。
@@ -232,8 +248,8 @@ SSE 消息类型：
 
 ```bash
 cd frontend
-pnpm install
-pnpm dev
+corepack pnpm install
+corepack pnpm dev
 ```
 
 前端默认通过 Vite 代理把 `/api` 转发到 `http://127.0.0.1:8000`。如需修改：
