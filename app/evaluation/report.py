@@ -8,7 +8,20 @@ from pathlib import Path
 
 from app.evaluation.models import CaseResult, EvaluationRun
 
-SECRET_PATTERN = re.compile(r"sk-[A-Za-z0-9_-]{8,}")
+SECRET_PATTERNS = (
+    re.compile(r"sk-[A-Za-z0-9_-]{8,}"),
+    re.compile(r"https?://[^\s/:@]+:[^@\s/]+@", re.IGNORECASE),
+    re.compile(r"\bbearer\s+[A-Za-z0-9][A-Za-z0-9._~+/=-]{7,}", re.IGNORECASE),
+    re.compile(
+        r"(?:[?&]|\b)(?:api[_-]?key|access[_-]?token|token|password|passwd|secret)"
+        r"\s*[:=]\s*[\"']?[^&\s\"'|}]{4,}",
+        re.IGNORECASE,
+    ),
+)
+LATENCY_SCOPE_LABELS = {
+    "agent_sse": "Agent SSE（不含标准 SQL）",
+    "agent_and_gold_sql_legacy": "旧版 Agent + 标准 SQL 混合耗时",
+}
 
 
 class ReportSecurityError(ValueError):
@@ -46,6 +59,7 @@ def _render_markdown(run: EvaluationRun) -> str:
         f"- 运行时间（UTC）：`{_safe_cell(run.started_at)}`",
         f"- 模型：`{_safe_cell(run.model_name)}`",
         f"- 接口：`{_safe_cell(run.endpoint)}`",
+        f"- 延迟口径：`{_safe_cell(LATENCY_SCOPE_LABELS[run.latency_scope])}`",
         "- 运行方式：30 条固定用例串行调用真实 Agent SSE 接口",
         "",
         "## 总体指标",
@@ -145,5 +159,9 @@ def _safe_cell(value: object) -> str:
 
 
 def _reject_secrets(*contents: str) -> None:
-    if any(SECRET_PATTERN.search(content) for content in contents):
+    if any(
+        pattern.search(content)
+        for content in contents
+        for pattern in SECRET_PATTERNS
+    ):
         raise ReportSecurityError("报告包含疑似 API Key 的敏感信息，已拒绝写入")

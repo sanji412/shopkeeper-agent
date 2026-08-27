@@ -57,6 +57,18 @@ def test_real_dataset_only_requires_order_when_question_requests_ranking():
     }
 
 
+def test_ranked_cases_state_the_gold_sql_tie_break_rule():
+    cases = load_cases(Path("evals/cases.json"))
+    cases_with_secondary_order = [
+        case
+        for case in cases
+        if case.order_sensitive and " DESC," in case.gold_sql.upper()
+    ]
+
+    assert cases_with_secondary_order
+    assert all("相同时" in case.question for case in cases_with_secondary_order)
+
+
 def test_dataset_rejects_duplicate_ids(tmp_path):
     records = _balanced_records()
     records[1]["id"] = records[0]["id"]

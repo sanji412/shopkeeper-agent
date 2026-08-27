@@ -42,7 +42,6 @@ async def run_evaluation(
     total = len(cases)
 
     for completed, case in enumerate(cases, start=1):
-        started = perf_counter()
         try:
             expected = await repository.run(case.gold_sql)
         except Exception as exc:
@@ -62,29 +61,68 @@ async def run_evaluation(
                 error_message=str(exc),
             )
         else:
-            agent_run = await agent_client.query(case.question)
-            comparison = (
-                compare_results(expected, agent_run.result, case.order_sensitive)
-                if agent_run.result is not None
-                else ComparisonResult(False, False)
-            )
-            result = CaseResult(
-                case_id=case.id,
-                difficulty=case.difficulty,
-                category=case.category,
-                question=case.question,
-                success=agent_run.result is not None,
-                execution_match=comparison.execution_match,
-                schema_match=comparison.schema_match,
-                corrected=agent_run.corrected,
-                latency_ms=0.0,
-                expected_result=expected,
-                actual_result=agent_run.result,
-                error_type=agent_run.error_type,
-                error_message=agent_run.error_message,
-            )
+            started = perf_counter()
+            try:
+                agent_run = await agent_client.query(case.question)
+            except Exception as exc:
+                result = CaseResult(
+                    case_id=case.id,
+                    difficulty=case.difficulty,
+                    category=case.category,
+                    question=case.question,
+                    success=False,
+                    execution_match=False,
+                    schema_match=False,
+                    corrected=False,
+                    latency_ms=0.0,
+                    expected_result=expected,
+                    actual_result=None,
+                    error_type="agent_client_error",
+                    error_message=str(exc),
+                )
+            else:
+                try:
+                    comparison = (
+                        compare_results(
+                            expected, agent_run.result, case.order_sensitive
+                        )
+                        if agent_run.result is not None
+                        else ComparisonResult(False, False)
+                    )
+                except Exception as exc:
+                    result = CaseResult(
+                        case_id=case.id,
+                        difficulty=case.difficulty,
+                        category=case.category,
+                        question=case.question,
+                        success=agent_run.result is not None,
+                        execution_match=False,
+                        schema_match=False,
+                        corrected=agent_run.corrected,
+                        latency_ms=0.0,
+                        expected_result=expected,
+                        actual_result=agent_run.result,
+                        error_type="comparison_error",
+                        error_message=str(exc),
+                    )
+                else:
+                    result = CaseResult(
+                        case_id=case.id,
+                        difficulty=case.difficulty,
+                        category=case.category,
+                        question=case.question,
+                        success=agent_run.result is not None,
+                        execution_match=comparison.execution_match,
+                        schema_match=comparison.schema_match,
+                        corrected=agent_run.corrected,
+                        latency_ms=0.0,
+                        expected_result=expected,
+                        actual_result=agent_run.result,
+                        error_type=agent_run.error_type,
+                        error_message=agent_run.error_message,
+                    )
+            result.latency_ms = round((perf_counter() - started) * 1000, 2)
 
-        result.latency_ms = round((perf_counter() - started) * 1000, 2)
         results.append(result)
         if progress_callback is not None:
             progress_callback(completed, total, result)

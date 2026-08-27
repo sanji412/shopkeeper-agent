@@ -3,7 +3,11 @@ from pathlib import Path
 
 from app.evaluation.models import AgentRun, EvaluationCase
 from app.evaluation.runner import run_evaluation
-from app.scripts.run_evaluation import build_parser, format_progress
+from app.scripts.run_evaluation import (
+    build_parser,
+    format_progress,
+    has_infrastructure_errors,
+)
 
 
 class FakeRepository:
@@ -20,13 +24,16 @@ class FakeRepository:
 
 
 class FakeAgentClient:
-    def __init__(self, responses: dict[str, AgentRun]):
+    def __init__(self, responses: dict[str, AgentRun | Exception]):
         self.responses = responses
         self.questions: list[str] = []
 
     async def query(self, question: str) -> AgentRun:
         self.questions.append(question)
-        return self.responses[question]
+        response = self.responses[question]
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 def _case(case_id: str, question: str, gold_sql: str) -> EvaluationCase:
@@ -47,7 +54,7 @@ def test_runner_processes_cases_in_order_and_keeps_agent_errors():
     ]
     repository = FakeRepository(
         {
-            "SELECT 1": [{"销售额": 10}],
+            "SELECT 1": [{"销售额": 10.0}],
             "SELECT 2": [{"订单数": 2}],
         }
     )
@@ -130,6 +137,115 @@ def test_runner_records_gold_sql_error_and_continues():
     assert run.summary.failure_reasons == {"gold_sql_error": 1}
 
 
+def test_runner_records_unexpected_agent_exception_and_continues():
+    cases = [
+        _case("easy-01", "客户端异常", "SELECT 1"),
+        _case("easy-02", "正常问题", "SELECT 2"),
+    ]
+    repository = FakeRepository(
+        {
+            "SELECT 1": [{"订单数": 1}],
+            "SELECT 2": [{"订单数": 2}],
+        }
+    )
+    client = FakeAgentClient(
+        {
+            "客户端异常": RuntimeError("unexpected client failure"),
+            "正常问题": AgentRun(events=[], result=[{"订单数": 2}]),
+        }
+    )
+
+    run = asyncio.run(
+        run_evaluation(
+            cases,
+            repository,
+            client,
+            "deepseek-chat",
+            "http://test/api/query",
+        )
+    )
+
+    assert len(run.cases) == 2
+    assert run.cases[0].error_type == "agent_client_error"
+    assert run.cases[0].success is False
+    assert run.cases[1].execution_match is True
+    assert client.questions == ["客户端异常", "正常问题"]
+
+
+def test_runner_records_comparison_exception_and_continues():
+    class UnprintableValue:
+        def __str__(self):
+            raise RuntimeError("cannot normalize value")
+
+    cases = [
+        _case("easy-01", "比较异常", "SELECT 1"),
+        _case("easy-02", "正常问题", "SELECT 2"),
+    ]
+    repository = FakeRepository(
+        {
+            "SELECT 1": [{"订单数": 1}],
+            "SELECT 2": [{"订单数": 2}],
+        }
+    )
+    client = FakeAgentClient(
+        {
+            "比较异常": AgentRun(
+                events=[], result=[{"订单数": UnprintableValue()}]
+            ),
+            "正常问题": AgentRun(events=[], result=[{"订单数": 2}]),
+        }
+    )
+
+    run = asyncio.run(
+        run_evaluation(
+            cases,
+            repository,
+            client,
+            "deepseek-chat",
+            "http://test/api/query",
+        )
+    )
+
+    assert len(run.cases) == 2
+    assert run.cases[0].error_type == "comparison_error"
+    assert run.cases[0].success is True
+    assert run.cases[1].execution_match is True
+
+
+def test_runner_starts_latency_timer_after_gold_sql(monkeypatch):
+    events = []
+    clock_values = iter([10.0, 10.5])
+
+    class OrderedRepository:
+        async def run(self, sql: str) -> list[dict]:
+            events.append("gold_sql")
+            return [{"订单数": 1}]
+
+    class OrderedClient:
+        async def query(self, question: str) -> AgentRun:
+            events.append("agent")
+            return AgentRun(events=[], result=[{"订单数": 1}])
+
+    def fake_clock():
+        events.append("timer")
+        return next(clock_values)
+
+    monkeypatch.setattr("app.evaluation.runner.perf_counter", fake_clock)
+
+    run = asyncio.run(
+        run_evaluation(
+            [_case("easy-01", "统计订单", "SELECT 1")],
+            OrderedRepository(),
+            OrderedClient(),
+            "deepseek-chat",
+            "http://test/api/query",
+        )
+    )
+
+    assert events == ["gold_sql", "timer", "agent", "timer"]
+    assert run.cases[0].latency_ms == 500.0
+
+
 def test_cli_parser_uses_documented_defaults():
     args = build_parser().parse_args([])
 
@@ -157,6 +273,25 @@ def test_format_progress_exposes_pass_mismatch_and_error_statuses():
     assert "123.45 ms" in pass_line
     assert "MISMATCH" in mismatch_line
     assert "TIMEOUT" in timeout_line
+
+
+def test_cli_detects_infrastructure_errors_without_treating_agent_mistakes_as_infra():
+    assert has_infrastructure_errors(
+        [_case_result("easy-01", execution_match=False, error_type="http_error")]
+    )
+    assert has_infrastructure_errors(
+        [
+            _case_result(
+                "easy-01", execution_match=False, error_type="comparison_error"
+            )
+        ]
+    )
+    assert not has_infrastructure_errors(
+        [_case_result("easy-01", execution_match=False, error_type="agent_error")]
+    )
+    assert not has_infrastructure_errors(
+        [_case_result("easy-01", execution_match=False, error_type="timeout")]
+    )
 
 
 def _case_result(

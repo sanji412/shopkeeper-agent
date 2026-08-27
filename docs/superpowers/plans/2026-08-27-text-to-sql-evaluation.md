@@ -15,7 +15,7 @@
 - Default case timeout is 120 seconds.
 - Gold SQL is a single read-only query and must pass the existing `SQLGuard` against `fact_order`, `dim_region`, `dim_customer`, `dim_product`, and `dim_date`.
 - Main correctness uses result-value equivalence; schema equality is reported separately.
-- Numeric values are compared after rounding to two decimal places.
+- Integer values remain exact; floating-point and decimal values are compared after rounding to two decimal places.
 - `order_sensitive=true` preserves row order; otherwise rows are canonically sorted.
 - Unit tests never call DeepSeek, the HTTP API, or Docker.
 - Agent mistakes are evaluation results and do not abort the run; invalid datasets, unavailable infrastructure, and report-write failures are infrastructure errors.

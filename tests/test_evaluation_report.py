@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -75,13 +76,28 @@ def test_write_reports_creates_json_and_readable_markdown(tmp_path):
 
     assert json_path.name == "eval-20260827T100000Z.json"
     assert payload["summary"]["execution_accuracy"] == 0.5
+    assert payload["latency_scope"] == "agent_sse"
     assert len(payload["cases"]) == 2
     assert "Text-to-SQL 评测报告" in markdown
+    assert "Agent SSE（不含标准 SQL）" in markdown
     assert "easy" in markdown
     assert "失败用例" in markdown
     assert "medium-01" in markdown
     assert "sk-" not in json_path.read_text(encoding="utf-8")
     assert "sk-" not in markdown
+
+
+def test_write_reports_labels_legacy_mixed_latency(tmp_path):
+    legacy_run = replace(_run(), latency_scope="agent_and_gold_sql_legacy")
+
+    _, markdown_path = write_reports(
+        legacy_run,
+        tmp_path / "results",
+        tmp_path / "latest.md",
+    )
+
+    markdown = markdown_path.read_text(encoding="utf-8")
+    assert "旧版 Agent + 标准 SQL 混合耗时" in markdown
 
 
 def test_write_reports_refuses_api_key_shaped_content(tmp_path):
@@ -90,6 +106,24 @@ def test_write_reports_refuses_api_key_shaped_content(tmp_path):
     with pytest.raises(ReportSecurityError, match="敏感信息"):
         write_reports(
             _run(error_message=f"provider rejected {fake_api_key}"),
+            tmp_path / "results",
+            tmp_path / "latest.md",
+        )
+
+
+@pytest.mark.parametrize(
+    "secret_text",
+    [
+        "request failed: https://example.com?api_key=plain-secret-value",
+        "request failed: https://user:plain-password@example.com/api",
+        "Authorization: Bearer plain-secret-token",
+        "provider password=plain-secret-value",
+    ],
+)
+def test_write_reports_refuses_common_credential_formats(tmp_path, secret_text):
+    with pytest.raises(ReportSecurityError, match="敏感信息"):
+        write_reports(
+            _run(error_message=secret_text),
             tmp_path / "results",
             tmp_path / "latest.md",
         )

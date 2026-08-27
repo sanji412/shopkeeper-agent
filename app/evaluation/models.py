@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Difficulty = Literal["easy", "medium", "hard"]
+LatencyScope = Literal["agent_sse", "agent_and_gold_sql_legacy"]
 
 
 @dataclass(frozen=True)
@@ -91,3 +92,4 @@ class EvaluationRun:
     endpoint: str
     summary: EvaluationSummary
     cases: list[CaseResult]
+    latency_scope: LatencyScope = "agent_sse"

@@ -210,4 +210,3 @@ uv run python -m app.scripts.run_evaluation
 6. `latest.md` 中的准确率来自真实运行，不手工修改。
 7. README 补充评测命令、指标定义和最新报告链接。
 8. 不提交 `.env`、API Key 或包含密钥的日志。
-

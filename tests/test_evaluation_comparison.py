@@ -25,6 +25,16 @@ def test_numeric_database_value_matches_numeric_json_string():
     assert result.execution_match is True
 
 
+def test_integer_count_does_not_match_nearby_decimal_value():
+    result = compare_results(
+        [{"订单数": 100}],
+        [{"订单数": 100.004}],
+        order_sensitive=False,
+    )
+
+    assert result.execution_match is False
+
+
 def test_unordered_rows_match_when_order_is_not_sensitive():
     expected = [
         {"大区": "华北", "销售额": 20},

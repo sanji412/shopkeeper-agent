@@ -8,6 +8,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from app.evaluation.models import ComparisonResult
 
 _NUMERIC_TEXT = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?\Z")
+_INTEGER_TEXT = re.compile(r"-?(?:0|[1-9]\d*)\Z")
 
 
 def normalize_scalar(value: object) -> object:
@@ -15,12 +16,20 @@ def normalize_scalar(value: object) -> object:
 
     if value is None or isinstance(value, bool):
         return value
-    if isinstance(value, str) and _NUMERIC_TEXT.fullmatch(value.strip()):
-        value = Decimal(value.strip())
-    if isinstance(value, (int, float, Decimal)):
-        return str(
-            Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        )
+    if isinstance(value, int):
+        return ("integer", value)
+    if isinstance(value, str):
+        numeric_text = value.strip()
+        if _INTEGER_TEXT.fullmatch(numeric_text):
+            return ("integer", int(numeric_text))
+        if _NUMERIC_TEXT.fullmatch(numeric_text):
+            return _normalize_decimal(Decimal(numeric_text))
+    if isinstance(value, Decimal):
+        if value.as_tuple().exponent >= 0:
+            return ("integer", int(value))
+        return _normalize_decimal(value)
+    if isinstance(value, float):
+        return _normalize_decimal(Decimal(str(value)))
     if isinstance(value, (date, datetime, time)):
         return value.isoformat()
     return str(value)
@@ -52,3 +61,10 @@ def _normalized_rows(rows: list[dict]) -> list[tuple[object, ...]]:
 
 def _canonical_row_key(row: tuple[object, ...]) -> str:
     return json.dumps(row, ensure_ascii=False, default=str)
+
+
+def _normalize_decimal(value: Decimal) -> tuple[str, str]:
+    return (
+        "decimal",
+        str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+    )

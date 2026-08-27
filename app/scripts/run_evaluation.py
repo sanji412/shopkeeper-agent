@@ -14,6 +14,14 @@ from app.evaluation.runner import run_evaluation
 from app.evaluation.sse import AgentClient
 from app.repositories.mysql.dw.dw_mysql_repository import DWMySQLRepository
 
+INFRASTRUCTURE_ERROR_TYPES = {
+    "agent_client_error",
+    "comparison_error",
+    "gold_sql_error",
+    "http_error",
+    "sse_parse_error",
+}
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Create the public CLI with stable, documented defaults."""
@@ -86,10 +94,15 @@ async def async_main(args: argparse.Namespace) -> int:
     print(f"JSON 明细：{json_path}")
     print(f"Markdown 报告：{report_path}")
 
-    has_infrastructure_error = any(
-        result.error_type == "gold_sql_error" for result in run.cases
+    return 1 if has_infrastructure_errors(run.cases) else 0
+
+
+def has_infrastructure_errors(results: list[CaseResult]) -> bool:
+    """Return whether a run contains evaluator or service infrastructure failures."""
+
+    return any(
+        result.error_type in INFRASTRUCTURE_ERROR_TYPES for result in results
     )
-    return 1 if has_infrastructure_error else 0
 
 
 def _print_summary(summary: EvaluationSummary) -> None:

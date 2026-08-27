@@ -99,7 +99,7 @@
     "id": "medium-03",
     "difficulty": "medium",
     "category": "ranking",
-    "question": "查询销售额最高的前 5 个商品",
+    "question": "查询销售额最高的前 5 个商品，销售额相同时按商品名称升序排序",
     "gold_sql": "SELECT p.product_name AS 商品名称, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_product p ON f.product_id = p.product_id GROUP BY p.product_id, p.product_name ORDER BY 销售额 DESC, p.product_name ASC LIMIT 5",
     "order_sensitive": true
   },
@@ -123,7 +123,7 @@
     "id": "medium-06",
     "difficulty": "medium",
     "category": "ranking",
-    "question": "查询销售额最高的前 3 个品牌",
+    "question": "查询销售额最高的前 3 个品牌，销售额相同时按品牌名称升序排序",
     "gold_sql": "SELECT p.brand AS 品牌, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_product p ON f.product_id = p.product_id GROUP BY p.brand ORDER BY 销售额 DESC, p.brand ASC LIMIT 3",
     "order_sensitive": true
   },
@@ -179,7 +179,7 @@
     "id": "hard-03",
     "difficulty": "hard",
     "category": "ranking",
-    "question": "查询华东地区 2025 年 3 月销售额最高的前 5 个商品",
+    "question": "查询华东地区 2025 年 3 月销售额最高的前 5 个商品，销售额相同时按商品名称升序排序",
     "gold_sql": "SELECT p.product_name AS 商品名称, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_region r ON f.region_id = r.region_id JOIN dim_product p ON f.product_id = p.product_id WHERE r.region_name = '华东' AND f.date_id BETWEEN 20250301 AND 20250331 GROUP BY p.product_id, p.product_name ORDER BY 销售额 DESC, p.product_name ASC LIMIT 5",
     "order_sensitive": true
   },
@@ -211,7 +211,7 @@
     "id": "hard-07",
     "difficulty": "hard",
     "category": "ranking",
-    "question": "查询北京市销售额最高的前 3 个商品",
+    "question": "查询北京市销售额最高的前 3 个商品，销售额相同时按商品名称升序排序",
     "gold_sql": "SELECT p.product_name AS 商品名称, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_region r ON f.region_id = r.region_id JOIN dim_product p ON f.product_id = p.product_id WHERE r.province = '北京市' GROUP BY p.product_id, p.product_name ORDER BY 销售额 DESC, p.product_name ASC LIMIT 3",
     "order_sensitive": true
   },
@@ -235,7 +235,7 @@
     "id": "hard-10",
     "difficulty": "hard",
     "category": "multi_dimension",
-    "question": "统计黄金和铂金会员在各省份的订单数和销售额，并按销售额从高到低排序",
+    "question": "统计黄金和铂金会员在各省份的订单数和销售额，并按销售额从高到低排序，销售额相同时按省份升序排序",
     "gold_sql": "SELECT r.province AS 省份, COUNT(*) AS 订单数, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id JOIN dim_region r ON f.region_id = r.region_id WHERE c.member_level IN ('黄金', '铂金') GROUP BY r.province ORDER BY 销售额 DESC, r.province ASC",
     "order_sensitive": true
   }
