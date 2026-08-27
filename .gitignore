@@ -46,6 +46,7 @@ speed-measure-plugin*.json
 # Misc (build / logs)
 /.sass-cache
 /logs/
+/evals/results/*.json
 /connect.lock
 /coverage
 /libpeerconnection.log
