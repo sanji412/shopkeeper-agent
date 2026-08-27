@@ -15,6 +15,16 @@ def test_numeric_values_match_after_two_decimal_normalization():
     assert result.schema_match is False
 
 
+def test_numeric_database_value_matches_numeric_json_string():
+    result = compare_results(
+        [{"商品总销量": Decimal("622")}],
+        [{"商品总销量": "622"}],
+        order_sensitive=False,
+    )
+
+    assert result.execution_match is True
+
+
 def test_unordered_rows_match_when_order_is_not_sensitive():
     expected = [
         {"大区": "华北", "销售额": 20},

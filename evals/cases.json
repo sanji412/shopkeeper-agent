@@ -109,7 +109,7 @@
     "category": "group_by",
     "question": "按会员等级统计订单数和销售额",
     "gold_sql": "SELECT c.member_level AS 会员等级, COUNT(*) AS 订单数, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id GROUP BY c.member_level ORDER BY c.member_level",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "medium-05",
@@ -117,7 +117,7 @@
     "category": "group_by",
     "question": "按客户性别统计销售总额",
     "gold_sql": "SELECT c.gender AS 性别, SUM(f.order_amount) AS 销售总额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id GROUP BY c.gender ORDER BY c.gender",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "medium-06",
@@ -141,7 +141,7 @@
     "category": "time_filter",
     "question": "统计 2025 年 3 月各商品品类的销售额",
     "gold_sql": "SELECT p.category AS 商品品类, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_product p ON f.product_id = p.product_id WHERE f.date_id BETWEEN 20250301 AND 20250331 GROUP BY p.category ORDER BY p.category",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "medium-09",
@@ -149,7 +149,7 @@
     "category": "time_filter",
     "question": "按月份统计 2025 年第一季度的销售总额",
     "gold_sql": "SELECT d.month AS 月份, SUM(f.order_amount) AS 销售总额 FROM fact_order f JOIN dim_date d ON f.date_id = d.date_id WHERE d.year = 2025 AND d.quarter = 'Q1' GROUP BY d.month ORDER BY d.month",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "medium-10",
@@ -157,7 +157,7 @@
     "category": "group_by",
     "question": "按会员等级统计平均订单销售额",
     "gold_sql": "SELECT c.member_level AS 会员等级, AVG(f.order_amount) AS 平均订单销售额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id GROUP BY c.member_level ORDER BY c.member_level",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-01",
@@ -165,7 +165,7 @@
     "category": "multi_dimension",
     "question": "统计各大区、各商品品类的销售总额",
     "gold_sql": "SELECT r.region_name AS 大区, p.category AS 商品品类, SUM(f.order_amount) AS 销售总额 FROM fact_order f JOIN dim_region r ON f.region_id = r.region_id JOIN dim_product p ON f.product_id = p.product_id GROUP BY r.region_name, p.category ORDER BY r.region_name, p.category",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-02",
@@ -173,7 +173,7 @@
     "category": "multi_dimension",
     "question": "按会员等级和大区统计订单数与销售额",
     "gold_sql": "SELECT c.member_level AS 会员等级, r.region_name AS 大区, COUNT(*) AS 订单数, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id JOIN dim_region r ON f.region_id = r.region_id GROUP BY c.member_level, r.region_name ORDER BY c.member_level, r.region_name",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-03",
@@ -189,7 +189,7 @@
     "category": "multi_dimension",
     "question": "统计女性客户购买各商品品类的销量和销售额",
     "gold_sql": "SELECT p.category AS 商品品类, SUM(f.order_quantity) AS 销量, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_customer c ON f.customer_id = c.customer_id JOIN dim_product p ON f.product_id = p.product_id WHERE c.gender = '女' GROUP BY p.category ORDER BY p.category",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-05",
@@ -197,7 +197,7 @@
     "category": "time_filter",
     "question": "按月份和大区统计 2025 年第一季度销售额",
     "gold_sql": "SELECT d.month AS 月份, r.region_name AS 大区, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_date d ON f.date_id = d.date_id JOIN dim_region r ON f.region_id = r.region_id WHERE d.year = 2025 AND d.quarter = 'Q1' GROUP BY d.month, r.region_name ORDER BY d.month, r.region_name",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-06",
@@ -205,7 +205,7 @@
     "category": "multi_dimension",
     "question": "按品牌和会员等级统计销售总额",
     "gold_sql": "SELECT p.brand AS 品牌, c.member_level AS 会员等级, SUM(f.order_amount) AS 销售总额 FROM fact_order f JOIN dim_product p ON f.product_id = p.product_id JOIN dim_customer c ON f.customer_id = c.customer_id GROUP BY p.brand, c.member_level ORDER BY p.brand, c.member_level",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-07",
@@ -221,7 +221,7 @@
     "category": "ranking",
     "question": "查询每个大区销售额最高的品牌",
     "gold_sql": "WITH brand_sales AS (SELECT r.region_name AS 大区, p.brand AS 品牌, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_region r ON f.region_id = r.region_id JOIN dim_product p ON f.product_id = p.product_id GROUP BY r.region_name, p.brand), ranked AS (SELECT 大区, 品牌, 销售额, ROW_NUMBER() OVER (PARTITION BY 大区 ORDER BY 销售额 DESC, 品牌 ASC) AS rn FROM brand_sales) SELECT 大区, 品牌, 销售额 FROM ranked WHERE rn = 1 ORDER BY 大区",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-09",
@@ -229,7 +229,7 @@
     "category": "multi_dimension",
     "question": "按月份和商品品类统计 2025 年第一季度的销量与销售额",
     "gold_sql": "SELECT d.month AS 月份, p.category AS 商品品类, SUM(f.order_quantity) AS 销量, SUM(f.order_amount) AS 销售额 FROM fact_order f JOIN dim_date d ON f.date_id = d.date_id JOIN dim_product p ON f.product_id = p.product_id WHERE d.year = 2025 AND d.quarter = 'Q1' GROUP BY d.month, p.category ORDER BY d.month, p.category",
-    "order_sensitive": true
+    "order_sensitive": false
   },
   {
     "id": "hard-10",

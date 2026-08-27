@@ -23,7 +23,8 @@
 - 接入 DeepSeek OpenAI 兼容接口，并保留环境变量密钥隔离。
 - 基于 `SQLGlot` 增加 SQL AST 安全护栏：只允许单条只读查询、限制可访问表、拦截危险函数和多语句，并自动限制最大返回行数。
 - 重构 LangGraph SQL 纠错分支：修正后的 SQL 必须重新校验，最多自动修正 2 次，超限后安全终止并通过 SSE 返回错误。
-- 为 SQL 安全规则、节点行为和图路由新增自动化测试；当前共 21 个测试用例。
+- 新增 30 条简单/中等/困难分级 Text-to-SQL 评测集，串行调用真实 Agent 接口，并按标准 SQL 执行结果自动计算准确率、延迟和失败原因。
+- 为 SQL 安全规则、节点行为、图路由和评测核心模块补充自动化测试。
 - 针对本地 16 GB 内存环境调低 Elasticsearch JVM 堆，完成 Docker Compose 全链路部署与前后端联调。
 
 ```bash
@@ -119,6 +120,7 @@ shopkeeper-agent/
 │   ├── clients/          # MySQL、Qdrant、Elasticsearch、Embedding 客户端管理
 │   ├── conf/             # 配置 dataclass 与配置加载工具
 │   ├── core/             # 日志、request_id 上下文等通用能力
+│   ├── evaluation/       # 评测数据加载、SSE 客户端、结果比对、指标和报告
 │   ├── entities/         # 更贴近业务语义的数据对象
 │   ├── models/           # SQLAlchemy ORM 模型
 │   ├── prompt/           # Prompt 加载工具
@@ -127,6 +129,7 @@ shopkeeper-agent/
 │   └── services/         # 元数据构建服务和问数查询服务
 ├── conf/                 # app_config.yaml、meta_config.yaml
 ├── docker/               # Docker Compose、MySQL 初始化 SQL、ES 插件、Embedding 挂载目录
+├── evals/                # 30 条分级用例与最新真实评测报告
 ├── frontend/             # React + Vite + Tailwind CSS 前端项目
 ├── prompts/              # SQL 生成、修正、过滤等 Prompt 模板
 ├── main.py               # FastAPI 应用入口
@@ -263,6 +266,28 @@ cp .env.example .env
 VITE_DEV_PROXY_TARGET=http://127.0.0.1:8000
 ```
 
+## 📊 端到端评测
+
+保持后端和 Docker 基础服务运行，在项目根目录执行：
+
+```bash
+uv run python -m app.scripts.run_evaluation
+```
+
+评测器会依次执行 30 条固定问题：先运行标准 SQL 得到期望结果，再调用真实 Agent SSE 接口，最后比较结果值并生成 JSON 明细和 Markdown 报告。只有问题明确要求排序或排名时，才会把返回顺序纳入准确率判断。
+
+本分支使用 `deepseek-chat` 完成的一次真实基线结果如下：
+
+| 指标 | 结果 |
+| --- | ---: |
+| 返回结果用例数 | 30 / 30 |
+| 执行成功率 | 100.00% |
+| 结果准确率 | 93.33% |
+| 简单 / 中等 / 困难准确率 | 100.00% / 100.00% / 80.00% |
+| P50 / P95 延迟 | 5633.28 ms / 6837.97 ms |
+
+两条困难用例未通过严格结果比对，原因是 Agent 额外返回了问题没有要求的“年份”列；该结果被如实保留，没有将近似结果计为正确。完整报告见 [evals/reports/latest.md](evals/reports/latest.md)，带完整查询结果的时间戳 JSON 文件默认不提交到 Git。
+
 ## 📚 配套教程目录
 
 教程总入口：[电商问数完整教程](https://didilili.github.io/ai-agents-from-zero/#/%E5%AE%9E%E6%88%98%E9%A1%B9%E7%9B%AE-%E7%94%B5%E5%95%86%E9%97%AE%E6%95%B0/0-%E5%89%8D%E8%A8%80)
@@ -307,7 +332,6 @@ git checkout main
 - 多租户隔离
 - SQL 安全审计和执行白名单
 - 查询缓存、限流和性能治理
-- 系统化评测集与自动化回归评测
 - 监控告警、链路追踪平台和灰度发布
 - 更复杂的多轮问数记忆、追问改写和会话管理
 

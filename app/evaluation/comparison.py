@@ -1,10 +1,13 @@
 """Normalize and compare Text-to-SQL execution results."""
 
 import json
+import re
 from datetime import date, datetime, time
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.evaluation.models import ComparisonResult
+
+_NUMERIC_TEXT = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?\Z")
 
 
 def normalize_scalar(value: object) -> object:
@@ -12,6 +15,8 @@ def normalize_scalar(value: object) -> object:
 
     if value is None or isinstance(value, bool):
         return value
+    if isinstance(value, str) and _NUMERIC_TEXT.fullmatch(value.strip()):
+        value = Decimal(value.strip())
     if isinstance(value, (int, float, Decimal)):
         return str(
             Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

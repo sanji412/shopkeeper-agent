@@ -85,9 +85,11 @@ def test_write_reports_creates_json_and_readable_markdown(tmp_path):
 
 
 def test_write_reports_refuses_api_key_shaped_content(tmp_path):
+    fake_api_key = "sk-" + "secret123456"
+
     with pytest.raises(ReportSecurityError, match="敏感信息"):
         write_reports(
-            _run(error_message="provider rejected sk-secret123456"),
+            _run(error_message=f"provider rejected {fake_api_key}"),
             tmp_path / "results",
             tmp_path / "latest.md",
         )

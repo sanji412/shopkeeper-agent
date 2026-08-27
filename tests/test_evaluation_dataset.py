@@ -42,6 +42,21 @@ def test_real_dataset_contains_balanced_30_cases():
     assert len({case.id for case in cases}) == 30
 
 
+def test_real_dataset_only_requires_order_when_question_requests_ranking():
+    cases = load_cases(Path("evals/cases.json"))
+
+    assert {case.id for case in cases if case.order_sensitive} == {
+        "medium-01",
+        "medium-02",
+        "medium-03",
+        "medium-06",
+        "medium-07",
+        "hard-03",
+        "hard-07",
+        "hard-10",
+    }
+
+
 def test_dataset_rejects_duplicate_ids(tmp_path):
     records = _balanced_records()
     records[1]["id"] = records[0]["id"]
